@@ -1,5 +1,7 @@
 # E-CHAKRA
 
+**[Open the live E-CHAKRA prototype](https://kartiksingh6734.github.io/E-Chakra-/)**
+
 ![E-CHAKRA: a collector workflow for circular electronics](assets/e-chakra-overview.svg)
 
 **A mobile-first prototype helping informal collectors record e-waste lots, compare buyer offers, confirm handovers and track payment receipts.**
