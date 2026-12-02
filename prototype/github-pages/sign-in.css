@@ -7,6 +7,9 @@
 .login-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; column-gap: clamp(24px, 5vw, 64px); padding-block: clamp(18px, 5vh, 60px); }
 .login-panel h1 { font: 700 clamp(2.3rem, 5vw, 3.5rem)/1.05 Inter, system-ui, sans-serif; letter-spacing: -.045em; margin: 0 0 1rem; }
 .login-panel > p { color: #45605b; max-width: 38ch; font-size: 1.06rem; }
+.practice-entry { margin-block: 1.35rem; }
+.login-shell .practice-entry a { display: inline-flex; color: #fff; text-decoration: none; padding-inline: 1.15rem; }
+.practice-entry p { margin-top: .65rem; max-width: 42ch; color: #45605b; font-size: .94rem; }
 .login-status, .login-methods { margin: 1.6rem 0 1rem; padding: 20px; border: 1px solid #ccddd6; background: white; border-radius: 16px; }
 .login-status p { margin: 0 0 .7rem; }
 .login-shell a { color: #006d61; text-decoration: underline; text-underline-offset: .18em; }
@@ -19,5 +22,5 @@
 .login-preview h2 { font-size: 1.15rem; margin: 0 0 14px; }
 .login-preview video { display: block; width: 100%; max-height: min(58vh, 500px); aspect-ratio: 390/844; background: #f3f7f8; border-radius: 10px; margin-bottom: .5rem; }
 .account-strip { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; padding: 5px max(18px,calc((100% - 1120px)/2)); color: #164b43; background: #e4f3ed; font-size: .86rem; }
-.account-strip button { color: inherit; text-decoration: underline; border: 0; background: transparent; padding: .4rem; }
+.account-strip button, .account-strip a { color: inherit; text-decoration: underline; text-underline-offset: .16em; border: 0; background: transparent; padding: .4rem; }
 @media(max-width: 660px) { .login-grid { grid-template-columns: 1fr; gap: 28px; } .login-preview video { max-height: 320px; } }

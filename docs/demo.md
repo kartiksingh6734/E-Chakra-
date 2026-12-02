@@ -10,6 +10,14 @@ Use synthetic data only. The two roles belong to one owner workspace. Buyer name
 - [Local setup](setup.md): reproducible alternative without a cloud account.
 - [Team-provided presentation video](https://drive.google.com/file/d/1beBZdxFbpla45hIuDcNdBsqNrNQS-4br/view): external access/content not verified; it may show an older design. Do not treat it as test evidence for this revision.
 
+## Try the GitHub Pages app
+
+1. [Open the practice workspace](https://kartiksingh6734.github.io/E-Chakra-/?practice=1) and open the sample cable lot, or choose **Create a lot** to enter your own example.
+2. Compare the sample quotes or use **Record a buyer quote** to enter a shop name, rate, transport charge and expiry. Choose the offer you want to use.
+3. Select **Record handover terms**, check the measured quantity and final amount, then select **Confirm handover**.
+4. Record a cash or external UPI payment. Select **I received this money** when the example payment arrives. The ledger shows the remaining balance.
+5. Open **Records** to download a receipt or export the CSV. Use **Exit practice** to return to account sign-in. Account workspaces use the same steps with the collector’s own lots and quotes.
+
 ## Synthetic example
 
 | Field | Enter |
@@ -24,7 +32,7 @@ Use synthetic data only. The two roles belong to one owner workspace. Buyer name
 
 Machine-readable reference inputs are in [demo-inputs.json](../assets/demo-inputs.json); this is not a collected dataset or a database backup.
 
-## Complete journey
+## Worker demonstration journey
 
 1. **Create lot.** Enter the above values and save. Open the saved lot. Explain that category selection is manual and the record is persisted through the API.
 2. **Add demo offers.** Compare Demo Recycler A (₹350/kg, ₹0 transport; ₹3,500 for 10 kg) with Demo Recycler B (₹385/kg, ₹80 transport; ₹3,770). These figures come from the current synthetic catalog, not live prices.

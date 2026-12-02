@@ -17,7 +17,7 @@ export const BUYERS=[
 {id:'recycler-b',name:'Demo Recycler B',kind:'recycler',distance:7.8,pickup:false,multiplier:1.1,charge:80},
 {id:'repair-a',name:'Demo Repair Shop',kind:'repair',distance:2.4,pickup:false,multiplier:1.25,charge:30}
 ] as const;
-export interface Offer{id:string;buyerId:string;rate:number;charge:number;pickup:boolean;expiresAt:string;createdAt:string}
+export interface Offer{id:string;buyerId:string;buyerName?:string;rate:number;charge:number;pickup:boolean;expiresAt:string;createdAt:string}
 export interface Payment{id:string;amount:number;method:'cash'|'upi';reference:string;createdAt:string;confirmedAt?:string}
 export interface Handover{quantity:number;amount:number;location:string;reference:string;createdAt:string;confirmedAt?:string}
 export interface Lot{id:string;category:Material;quantity:number;condition:'scrap'|'reusable';location:string;notes:string;photoId?:string;audioId?:string;createdAt:string;updatedAt:string;stage:Stage;offers:Offer[];acceptedOfferId?:string;handover?:Handover;payments:Payment[];events:{at:string;action:string;role:Role}[];operations:string[];version:number}
@@ -26,6 +26,7 @@ export interface Profile{name:string;location:string;language:Lang}
 export const money=(n:number)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(n);
 export const categoryOf=(id:Material)=>CATEGORIES.find(c=>c.id===id)!;
 export const selectedOffer=(lot:Lot)=>lot.offers.find(o=>o.id===lot.acceptedOfferId);
+export const offerBuyerName=(offer?:Offer)=>offer?.buyerName ?? BUYERS.find(buyer=>buyer.id===offer?.buyerId)?.name ?? '';
 const paise = (rupees: number) => Math.round(rupees * 100);
 
 export function offerTotal(lot: Pick<Lot, 'quantity'>, offer: Offer): number {
@@ -78,7 +79,7 @@ function textField(value: unknown, min: number, max: number, message: string): s
  return result;
 }
 
-export function mutateLot(original: Lot, input: Record<string, unknown>, now = new Date()): Lot {
+export function mutateLot(original: Lot, input: Record<string, unknown>, now = new Date(), workspace: 'demo'|'ledger' = 'demo'): Lot {
  const opId = input.opId;
  requireValue(typeof opId === 'string' && /^[\w-]{8,80}$/.test(opId), 'Invalid operation reference');
  if (original.operations.includes(opId)) return original;
@@ -103,18 +104,32 @@ export function mutateLot(original: Lot, input: Record<string, unknown>, now = n
   requireValue(lot.offers.length, 'No sample offer has a positive net amount for this quantity');
   break;
  }
+ case 'record_quote':
  case 'create_offer': {
-  requireValue(role === 'recycler', 'Switch to the recycler demo role');
   requireValue(lot.stage === 'open', 'This lot no longer accepts offers');
-  const buyerId = input.buyerId;
-  requireValue(typeof buyerId === 'string' && validBuyer(lot, buyerId),
-   'This buyer does not accept this material for this purpose');
+  let buyerId: string;
+  let buyerName: string | undefined;
+  let expiresAt = new Date(now.getTime() + 86400000 * 3).toISOString();
+  if (action === 'record_quote') {
+   requireValue(workspace === 'ledger' && role === 'collector', 'Open the collector ledger to record a quote');
+   buyerName = textField(input.buyerName, 2, 80, 'Enter a buyer name of 2 to 80 characters');
+   requireValue(!/\p{Cc}/u.test(buyerName), 'Enter the buyer name on one line');
+   buyerId = 'named:' + buyerName.normalize('NFKC').toLowerCase();
+   const expiry = typeof input.expiresAt === 'string' ? Date.parse(input.expiresAt) : NaN;
+   requireValue(expiry > now.getTime(), 'Choose a future quote expiry');
+   expiresAt = new Date(expiry).toISOString();
+  } else {
+   requireValue(role === 'recycler', 'Switch to the recycler demo role');
+   requireValue(typeof input.buyerId === 'string' && validBuyer(lot, input.buyerId),
+    'This buyer does not accept this material for this purpose');
+   buyerId = input.buyerId;
+  }
   const rate = currency(input.rate, 1000000);
   const charge = currency(input.charge === undefined ? 0 : input.charge, rate * lot.quantity, true);
   const pickup = input.pickup === undefined ? false : input.pickup;
   requireValue(typeof pickup === 'boolean', 'Choose pickup or dropoff');
-  const offer: Offer = {id: crypto.randomUUID(), buyerId, rate, charge, pickup, createdAt: at,
-   expiresAt: new Date(now.getTime() + 86400000 * 3).toISOString()};
+  const offer: Offer = {id: crypto.randomUUID(), buyerId, rate, charge, pickup, createdAt: at, expiresAt};
+  if (buyerName) offer.buyerName = buyerName;
   requireValue(offerTotal(lot, offer) > 0, 'The offer must have a positive net amount');
   lot.offers = [...lot.offers.filter(existing => existing.buyerId !== buyerId), offer];
   break;
@@ -130,8 +145,10 @@ export function mutateLot(original: Lot, input: Record<string, unknown>, now = n
   lot.stage = 'accepted';
   break;
  }
+ case 'enter_handover':
  case 'propose_handover': {
-  requireValue(role === 'recycler', 'The recycler records the received weight and amount');
+  if (action === 'enter_handover') requireValue(workspace === 'ledger' && role === 'collector', 'Open the collector ledger to record a handover');
+  else requireValue(role === 'recycler', 'The recycler records the received weight and amount');
   requireValue(lot.stage === 'accepted', 'Accept an offer before handover');
   const quantity = numeric(input.quantity, 100000);
   if (categoryOf(lot.category).unit === 'piece') {
@@ -149,8 +166,10 @@ export function mutateLot(original: Lot, input: Record<string, unknown>, now = n
   lot.handover.confirmedAt = at;
   lot.stage = 'received';
   break;
+ case 'log_payment':
  case 'record_payment': {
-  requireValue(role === 'recycler', 'The recycler records the payment');
+  if (action === 'log_payment') requireValue(workspace === 'ledger' && role === 'collector', 'Open the collector ledger to record a payment');
+  else requireValue(role === 'recycler', 'The recycler records the payment');
   requireValue(lot.stage === 'received', 'Confirm handover before recording payment');
   const amount = currency(input.amount, 100000000);
   requireValue(amount <= unrecordedBalance(lot), 'Payment exceeds the unrecorded balance');
@@ -176,6 +195,16 @@ export function mutateLot(original: Lot, input: Record<string, unknown>, now = n
   const reason = textField(input.reason, 5, 200, 'Describe the issue in 5 to 200 characters');
   lot.stage = 'disputed';
   lot.notes += (lot.notes ? '\n' : '') + 'Issue: ' + reason;
+  break;
+ }
+ case 'resolve_issue': {
+  requireValue(workspace === 'ledger' && role === 'collector' && lot.stage === 'disputed',
+   'Only an open issue in the collector ledger can be resolved');
+  const reason = textField(input.reason, 5, 200, 'Describe the resolution in 5 to 200 characters');
+  lot.notes += '\nResolution: ' + reason;
+  // A dispute pauses the existing transaction. Its acknowledgements and money
+  // totals determine where to resume, including records saved by older builds.
+  lot.stage = lot.handover?.confirmedAt ? 'received' : lot.handover ? 'handover' : 'accepted';
   break;
  }
  default:

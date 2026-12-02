@@ -1,4 +1,4 @@
-import { databaseName, deviceSignal, isPagesDemo, pagesScope } from './device-storage';
+import { databaseName, deviceSignal, isPagesApp, pagesScope } from './device-storage';
 
 let connection: Promise<IDBDatabase> | undefined;
 
@@ -31,7 +31,7 @@ export async function withStore<T>(
   mode: IDBTransactionMode, scope: string | undefined,
   run: (store: IDBObjectStore, key: (name: string) => string) => T | Promise<T>,
 ): Promise<T> {
-  const owner = isPagesDemo ? scope ?? pagesScope() : undefined;
+  const owner = isPagesApp ? scope ?? pagesScope() : undefined;
   const signal = deviceSignal(owner);
   const db = await open();
   signal.throwIfAborted();

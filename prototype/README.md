@@ -41,4 +41,4 @@ Verification covers documentation links, ESLint, types, regression tests, servic
 | [public/sw.js](public/sw.js) | Production app-shell cache |
 | [tests/](tests/) | Domain and compiled-API checks |
 
-The app is a PWA, not a native APK. Synthetic buyers/rates and a single-owner role switch are deliberate demo boundaries. Manual category selection is not AI inference; payment records do not move funds. See [security](../SECURITY.md) before adapting the hosted identity mechanism.
+The Pages PWA provides a collector ledger for named quotes and confirmed receipts. The open practice workspace uses a separate browser database. The Worker demonstration has synthetic buyers and a single-owner role switch. Manual category selection is not AI inference; payment records do not move funds. See [security](../SECURITY.md) before adapting the hosted identity mechanism.

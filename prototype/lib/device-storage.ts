@@ -1,10 +1,14 @@
 // The generation survives a clear/reopen so suspended tabs cannot write old
 // snapshots or start uploads after another tab resumes the workspace.
-export const isPagesDemo = import.meta.env?.VITE_GITHUB_PAGES === 'true';
-const prefix = isPagesDemo ? 'echakra-pages:' + import.meta.env.BASE_URL + ':' : 'echakra-';
+export const isPagesApp = import.meta.env?.VITE_GITHUB_PAGES === 'true';
+export const isPractice = isPagesApp && new URLSearchParams(window.location.search).get('practice') === '1';
+const appPrefix = isPagesApp ? 'echakra-pages:' + import.meta.env.BASE_URL + ':' : 'echakra-';
+// A practice tab has its own database, clear marker and role. Neither entering
+// practice nor deleting its records can touch a Firebase account's database.
+const prefix = appPrefix + (isPractice ? 'practice:' : '');
 export const deviceKey = prefix + 'device-session';
 export const databaseName = prefix + 'offline-v1';
-export const languageKey = prefix + 'language';
+export const languageKey = appPrefix + 'language';
 export const roleKey = prefix + 'role';
 const changed = prefix + 'device-change';
 
@@ -39,7 +43,7 @@ export function deviceIsActive() {
 }
 export function deviceSignal(expectedScope?: string) {
   if (!deviceIsActive()) throw new Error('Offline storage is paused on this device.');
-  if (isPagesDemo) {
+  if (isPagesApp) {
     const scope = pagesScope();
     if (expectedScope !== undefined && expectedScope !== scope) throw new Error('The signed-in account changed.');
     return userLifetime.signal;
@@ -87,7 +91,7 @@ export async function clearDeviceData() {
 export async function reopenDevice() {
   const marker = deviceMarker();
   if (marker.startsWith('clearing:')) throw new Error('Clearing is in progress');
-  if (isPagesDemo) pagesScope();
+  if (isPagesApp) pagesScope();
   else {
     const response = await fetch('/api/ec', { credentials: 'same-origin', cache: 'no-store' });
     if (!response.ok) throw new Error('Connection required');

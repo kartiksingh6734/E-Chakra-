@@ -6,7 +6,7 @@ This build is a private demonstration using synthetic buyers, prices and transac
 
 ## GitHub Pages identity and data
 
-The Pages release uses Firebase's Google and phone sign-in providers. Its IndexedDB keys are scoped to the Pages application, Firebase project and user ID. Sign-out unmounts the workspace and an account change invalidates in-flight local operations. The browser holds the records and media in unencrypted local storage. Anyone with control of that browser profile can inspect its storage. The public walkthrough contains synthetic data. [Activation and device-storage details](docs/github-pages.md)
+The Pages release uses Firebase's Google and phone sign-in providers. Its IndexedDB keys are scoped to the Pages application, Firebase project and user ID. Sign-out unmounts the workspace and an account change invalidates in-flight local operations. The browser holds the records and media in unencrypted local storage. Anyone with control of that browser profile can inspect its storage. The public practice workspace uses a different IndexedDB database and device-clear marker. Practice opens without initializing Firebase. Practice entries are visible to anyone using that browser profile. The public walkthrough contains synthetic data. [Activation and device-storage details](docs/github-pages.md)
 
 The following Worker controls apply to the D1/R2 version.
 

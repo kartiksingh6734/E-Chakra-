@@ -4,8 +4,8 @@ import {Home,Package,IndianRupee,BookOpen,LifeBuoy,Plus,Camera,Wifi,WifiOff,Refr
 import {NativeSelect} from '@/components/ui/native-select';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {Toaster,toast} from 'sonner';
-import {CATEGORIES,BUYERS,categoryOf,money,selectedOffer,offerTotal,received,pending,unrecordedBalance,type Lang,type Role,type Material,type Lot,type Draft,type Profile} from '@/lib/domain';
-import {isPagesDemo, languageKey, roleKey} from '@/lib/device-storage';
+import {CATEGORIES,categoryOf,money,selectedOffer,offerBuyerName,offerTotal,received,pending,unrecordedBalance,type Lang,type Role,type Material,type Lot,type Draft,type Profile} from '@/lib/domain';
+import {isPagesApp, isPractice, languageKey, roleKey} from '@/lib/device-storage';
 import {ClearDeviceButton} from './device-data';
 import {OfferList} from './offer-list';
 import {Field, HandoverForm, OfferForm, PaymentForm} from './lot-forms';
@@ -15,7 +15,8 @@ import {api,ApiError,read,drop,saveSnapshot,readActiveSnapshot,getDrafts,putDraf
 type Page='home'|'lots'|'create'|'lot'|'prices'|'records'|'help'|'settings';
 const ICONS={cpu:Cpu,cable:Cable,monitor:Monitor,tv:MonitorOff,battery:Battery,cog:Cog,magnet:Magnet,recycle:Recycle};
 const NAV:{id:Page;label:Key;icon:typeof Home}[]=[{id:'home',label:'home',icon:Home},{id:'lots',label:'lots',icon:Package},{id:'prices',label:'prices',icon:IndianRupee},{id:'records',label:'records',icon:BookOpen},{id:'help',label:'help',icon:LifeBuoy}];
-const EVENT_NAMES:Record<string,Key>={create_lot:'created',sample_offers:'samplesAdded',create_offer:'offerSent',accept_offer:'accepted',propose_handover:'handover',confirm_handover:'receivedStage',record_payment:'paymentRecorded',confirm_payment:'paymentConfirmed',dispute:'disputed'};
+const initialLocation = isPagesApp && !isPractice ? '' : 'Mayapuri, Delhi';
+const EVENT_NAMES:Record<string,Key>={record_quote:'yourQuote',enter_handover:'enterHandover',log_payment:'paymentRecorded',resolve_issue:'issueResolved',create_lot:'created',sample_offers:'samplesAdded',create_offer:'offerSent',accept_offer:'accepted',propose_handover:'handover',confirm_handover:'receivedStage',record_payment:'paymentRecorded',confirm_payment:'paymentConfirmed',dispute:'disputed'};
 function locationHash(){return window.location.hash.replace(/^#\/?/,'').split('/')}
 function MaterialIcon({id,size=25}:{id:Material;size?:number}){const Icon=ICONS[categoryOf(id).icon as keyof typeof ICONS];return <Icon size={size} strokeWidth={1.8}/>}
 interface AttachmentSource {blob?:Blob;src?:string;cacheKey?:string}
@@ -57,13 +58,13 @@ export default function CollectorApp(){
  const [lang,setLang]=useState<Lang>('hi'),[role,setRole]=useState<Role>('collector'),[page,setPage]=useState<Page>('home'),[lotId,setLotId]=useState('');
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[drafts,setDrafts]=useState<Draft[]>([]);
  const [online,setOnline]=useState(true),[busy,setBusy]=useState(false),[syncing,setSyncing]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
- const [query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[reportOpen,setReportOpen]=useState(false),[issue,setIssue]=useState('');
- const [category,setCategory]=useState<Material|''>(''),[quantity,setQuantity]=useState(''),[condition,setCondition]=useState<'scrap'|'reusable'>('scrap'),[location,setLocation]=useState('Mayapuri, Delhi'),[notes,setNotes]=useState(''),[photo,setPhoto]=useState<Blob>(),[audio,setAudio]=useState<Blob>(),[recording,setRecording]=useState(false);
- const [profile,setProfile]=useState<Profile>({name:'',location:'Mayapuri, Delhi',language:'hi'});
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[issueDialog,setIssueDialog]=useState<'report'|'resolve'|null>(null),[issue,setIssue]=useState('');
+ const [category,setCategory]=useState<Material|''>(''),[quantity,setQuantity]=useState(''),[condition,setCondition]=useState<'scrap'|'reusable'>('scrap'),[location,setLocation]=useState(initialLocation),[notes,setNotes]=useState(''),[photo,setPhoto]=useState<Blob>(),[audio,setAudio]=useState<Blob>(),[recording,setRecording]=useState(false);
+ const [profile,setProfile]=useState<Profile>({name:'',location:initialLocation,language:'hi'});
  const [installEvent,setInstallEvent]=useState<InstallPrompt|null>(null);
  const stateRef=useRef<Snapshot|null>(null),syncLock=useRef(false),recordRef=useRef<MediaRecorder|null>(null),recordTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
- const canUseWorkspace=isPagesDemo||online;
- const t=(k:Key)=>tr(lang,k,isPagesDemo),lots=snapshot?.lots||[],lot=lots.find(l=>l.id===lotId);
+ const canUseWorkspace=isPagesApp||online;
+ const t=(k:Key)=>tr(lang,k,isPagesApp),lots=snapshot?.lots||[],lot=lots.find(l=>l.id===lotId);
  const notifyError=(e:unknown)=>{const msg=e instanceof Error?e.message:String(e);setError(msg);toast.error(msg)};
  const refreshId=useRef(0),recordRequest=useRef(0);
  const pendingAction=useRef<{key:string;opId:string}|undefined>(undefined);
@@ -78,10 +79,10 @@ export default function CollectorApp(){
  },[]);
  const clearSession=useCallback(()=>{
   stateRef.current=null;pendingAction.current=undefined;setSnapshot(null);setDrafts([]);
-  setProfile({name:'',location:'Mayapuri, Delhi',language:'hi'});
-  setCategory('');setQuantity('');setCondition('scrap');setLocation('Mayapuri, Delhi');setNotes('');
+  setProfile({name:'',location:initialLocation,language:'hi'});
+  setCategory('');setQuantity('');setCondition('scrap');setLocation(initialLocation);setNotes('');
   setPhoto(undefined);setAudio(undefined);stopRecording();
-  setIssue('');setReportOpen(false);setQuery('');setFilter('all');
+  setIssue('');setIssueDialog(null);setQuery('');setFilter('all');
  },[stopRecording]);
  const hydrate=useCallback(async(s:Snapshot,verified:boolean)=>{
   if(stateRef.current?.scope!==s.scope){
@@ -110,7 +111,7 @@ export default function CollectorApp(){
   }
  },[hydrate,clearSession]);
  const sync=useCallback(async()=>{
-  if(syncLock.current||(!isPagesDemo&&!navigator.onLine))return;
+  if(syncLock.current||(!isPagesApp&&!navigator.onLine))return;
   syncLock.current=true;setSyncing(true);
   try{
    const current=await refresh();
@@ -118,7 +119,7 @@ export default function CollectorApp(){
    const scope=current.scope;
    let updated=false;
    for(const queued of await getDrafts(scope)){
-    if((!isPagesDemo&&!navigator.onLine)||stateRef.current?.scope!==scope)break;
+    if((!isPagesApp&&!navigator.onLine)||stateRef.current?.scope!==scope)break;
     const draft=await prepareDraft(scope,queued.id);
     if(!draft)continue;
     try{
@@ -136,7 +137,7 @@ export default function CollectorApp(){
     }catch(e){
      await markDraftError(scope,draft.id,e instanceof Error?e.message:'Upload failed');
      if(!(e instanceof ApiError)||[401,403,409].includes(e.status)){
-      if(isPagesDemo||navigator.onLine)await refresh();
+      if(isPagesApp||navigator.onLine)await refresh();
       break;
      }
     }
@@ -157,9 +158,14 @@ export default function CollectorApp(){
     try{
      const saved=localStorage.getItem(languageKey);
      if(saved==='en'||saved==='hi'||saved==='mr')setLang(saved);
-     if(sessionStorage.getItem(roleKey)==='recycler')setRole('recycler');
+     else if(isPagesApp){
+      const preferred=navigator.language.split('-')[0];
+      const next=preferred==='hi'||preferred==='mr'?preferred:'en';
+      setLang(next);localStorage.setItem(languageKey,next);
+     }
+     if(!isPagesApp&&sessionStorage.getItem(roleKey)==='recycler')setRole('recycler');
     }catch{}
-    if(isPagesDemo||navigator.onLine){await sync();return}
+    if(isPagesApp||navigator.onLine){await sync();return}
     const cached=await readActiveSnapshot();
     if(cached && !gone)await hydrate(cached,false);
    }catch(e){if(!gone)setError(e instanceof Error?e.message:'Could not load records')}
@@ -171,7 +177,7 @@ export default function CollectorApp(){
   const onHash=()=>{const [p,id]=locationHash();if(['home','lots','create','lot','prices','records','help','settings'].includes(p)){if(p!=='create')stopRecording();setPage(p as Page);setLotId(id||'')}};
   const onInstall=(e:Event)=>{e.preventDefault();setInstallEvent(e as InstallPrompt)};
   window.addEventListener('online',onOnline);window.addEventListener('offline',onOffline);window.addEventListener('hashchange',onHash);window.addEventListener('beforeinstallprompt',onInstall);onHash();
-  if(!isPagesDemo&&'serviceWorker' in navigator&&!import.meta.env.DEV){
+  if(!isPagesApp&&'serviceWorker' in navigator&&!import.meta.env.DEV){
    navigator.serviceWorker.register('/sw.js').then(async reg=>{await navigator.serviceWorker.ready;const cache=()=>reg.active?.postMessage({type:'CACHE_SHELL',urls:[...Array.from(document.querySelectorAll('script[src],link[rel=stylesheet]')).map(e=>(e as HTMLScriptElement).src||(e as HTMLLinkElement).href),...performance.getEntriesByType('resource').map(r=>r.name).filter(n=>/\.(js|css|woff2?)(\?|$)/.test(n))]});cache();setTimeout(cache,3000)}).catch(()=>{});
   }
   return()=>{gone=true;window.removeEventListener('online',onOnline);window.removeEventListener('offline',onOffline);window.removeEventListener('hashchange',onHash);window.removeEventListener('beforeinstallprompt',onInstall);stopRecording()}
@@ -182,11 +188,11 @@ export default function CollectorApp(){
   try{localStorage.setItem(languageKey,value)}catch{}
  }
  useEffect(()=>{
-  const interval=setInterval(()=>{if(isPagesDemo||navigator.onLine)void sync()},25000);
+  const interval=setInterval(()=>{if(isPagesApp||navigator.onLine)void sync()},25000);
   return()=>clearInterval(interval);
  },[sync]);
  useEffect(()=>{
-  if(isPagesDemo)return;
+  if(isPagesApp)return;
   const ctx=(document as Document & {modelContext?:ModelContext}).modelContext;if(!ctx?.registerTool)return;const lifecycle=new AbortController();
   try{
    Promise.resolve(ctx.registerTool({name:'list_collector_lots',title:'List collector lots',description:'Read the lots currently visible in this collector prototype; makes no changes.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true,untrustedContentHint:true},execute:async(input:unknown)=>{if(!input||typeof input!=='object'||Object.keys(input).length)throw new Error('No arguments are accepted');return {lots:stateRef.current?.lots.map(l=>({id:l.id,category:l.category,quantity:l.quantity,status:l.stage}))||[]}}},{signal:lifecycle.signal})).catch(()=>{});
@@ -210,12 +216,12 @@ export default function CollectorApp(){
    const next=withSavedLot(stateRef.current,saved);
    stateRef.current=next;setSnapshot(next);
    await saveSnapshot(next).catch(()=>{});
-   pendingAction.current=undefined;toast.success(t('done'));setIssue('');setReportOpen(false);
+   pendingAction.current=undefined;toast.success(t('done'));setIssue('');setIssueDialog(null);
    await refresh().catch(e=>setError(e instanceof Error?e.message:'Refresh failed'));
   }catch(e){
    const fresh=await refresh().catch(()=>undefined);
    if(fresh?.scope===scope && fresh.lots.find(item=>item.id===lot.id)?.operations.includes(opId)){
-    pendingAction.current=undefined;toast.success(t('done'));setIssue('');setReportOpen(false);
+    pendingAction.current=undefined;toast.success(t('done'));setIssue('');setIssueDialog(null);
    }else notifyError(e);
   }finally{setBusy(false)}
  }
@@ -268,23 +274,25 @@ export default function CollectorApp(){
  }
  const confirmedLots=lots.filter(l=>l.handover?.confirmedAt);
  function downloadReceipt(l:Lot){
-  const o=selectedOffer(l);const buyer=BUYERS.find(b=>b.id===o?.buyerId);
+  const o=selectedOffer(l);
   const handover=l.handover;
   const quantityLabel=handover?.confirmedAt?'Accepted quantity':'Proposed quantity';
   const amountLabel=handover?.confirmedAt?'Agreed amount':'Proposed amount';
-  const text=[handover?.confirmedAt?'E-CHAKRA | PROTOTYPE RECEIPT':'E-CHAKRA | LOT RECORD','Sample buyer data. Not an EPR or recycling certificate.','',`Lot: ${l.id}`,`Material: ${categoryOf(l.category).name[lang]}`,`Collector quantity: ${l.quantity} ${categoryOf(l.category).unit}`,`Buyer: ${buyer?.name||'-'}`,`Original offer: ${o?money(offerTotal(l,o)):'-'}`,`Status: ${l.stage}`,`${quantityLabel}: ${handover?handover.quantity+' '+categoryOf(l.category).unit:'-'}`,`${amountLabel}: ${handover?money(handover.amount):'-'}`,`Location: ${l.handover?.location||l.location}`,`Handover reference: ${l.handover?.reference||'-'}`,`Handover confirmed: ${l.handover?.confirmedAt||'Not confirmed'}`,`Received: ${money(received(l))}`,`Pending: ${money(pending(l))}`,'',...l.payments.map(p=>`${p.createdAt} | ${p.method} | ${money(p.amount)} | ${p.confirmedAt?'Collector confirmed':'Receipt unconfirmed'} | ${p.reference||'-'}`),'',l.notes,'',...l.events.map(e=>`${e.at} | ${e.role} | ${e.action}`)].join('\n');
+  const title = isPractice ? 'PRACTICE RECEIPT' : isPagesApp ? 'HANDOVER RECEIPT' : 'PROTOTYPE RECEIPT';
+  const source = isPractice ? 'Practice record with sample data.' : isPagesApp ? 'Collector record kept on this device.' : 'Sample buyer data. Not an EPR or recycling certificate.';
+  const text=[handover?.confirmedAt?'E-CHAKRA | '+title:'E-CHAKRA | LOT RECORD',source,'',`Lot: ${l.id}`,`Material: ${categoryOf(l.category).name[lang]}`,`Collector quantity: ${l.quantity} ${categoryOf(l.category).unit}`,`Buyer: ${offerBuyerName(o)||'-'}`,`Original offer: ${o?money(offerTotal(l,o)):'-'}`,`Status: ${l.stage}`,`${quantityLabel}: ${handover?handover.quantity+' '+categoryOf(l.category).unit:'-'}`,`${amountLabel}: ${handover?money(handover.amount):'-'}`,`Location: ${l.handover?.location||l.location}`,`Handover reference: ${l.handover?.reference||'-'}`,`Handover confirmed: ${l.handover?.confirmedAt||'Not confirmed'}`,`Received: ${money(received(l))}`,`Pending: ${money(pending(l))}`,'',...l.payments.map(p=>`${p.createdAt} | ${p.method} | ${money(p.amount)} | ${p.confirmedAt?'Collector confirmed':'Receipt unconfirmed'} | ${p.reference||'-'}`),'',l.notes,'',...l.events.map(e=>`${e.at} | ${e.role} | ${e.action}`)].join('\n');
   saveDownload(text,'E-CHAKRA-'+l.id.slice(0,8)+'.txt');
  }
  function exportRecords(){
   const quote=(v:unknown)=>{const text=String(v??'');return '"'+(/^[=+@-]/.test(text)?"'":'')+text.replace(/"/g,'""')+'"'};
-  const rows=[['Lot ID','Material','Buyer','Unit','Received quantity','Final amount INR','Confirmed received INR','Pending INR','Status','Handover confirmed at'],...confirmedLots.map(l=>[l.id,categoryOf(l.category).name.en,BUYERS.find(b=>b.id===selectedOffer(l)?.buyerId)?.name,categoryOf(l.category).unit,l.handover?.quantity,l.handover?.amount,received(l),pending(l),l.stage,l.handover?.confirmedAt])];
-  saveDownload('\uFEFF'+rows.map(r=>r.map(quote).join(',')).join('\r\n'),'E-CHAKRA-records.csv','text/csv;charset=utf-8');
+  const rows=[['Lot ID','Material','Buyer','Unit','Received quantity','Final amount INR','Confirmed received INR','Pending INR','Status','Handover confirmed at'],...confirmedLots.map(l=>[l.id,categoryOf(l.category).name.en,offerBuyerName(selectedOffer(l)),categoryOf(l.category).unit,l.handover?.quantity,l.handover?.amount,received(l),pending(l),l.stage,l.handover?.confirmedAt])];
+  saveDownload('\uFEFF'+rows.map(r=>r.map(quote).join(',')).join('\r\n'),isPractice?'E-CHAKRA-practice-records.csv':'E-CHAKRA-records.csv','text/csv;charset=utf-8');
  }
  async function install(){if(installEvent){await installEvent.prompt();setInstallEvent(null)}else toast.info(t('installHint'),{duration:9000})}
  const badge=(l:Lot)=><span className={'tag '+(l.stage==='open'?'grey':l.stage==='disputed'?'red':['handover','accepted'].includes(l.stage)?'gold':'')}>{t(statusKey(l))}</span>;
  const searchText=query.trim().toLowerCase();
  const filteredLots=page==='lots'?lots.filter(l=>
-  (filter==='all'||l.stage===filter)&&(categoryOf(l.category).name[lang]+' '+l.id).toLowerCase().includes(searchText)
+  (filter==='all'||l.stage===filter)&&([categoryOf(l.category).name[lang],l.id,l.location,...l.offers.map(offerBuyerName)].join(' ')).toLowerCase().includes(searchText)
  ):[];
  const renderLot=(l:Lot)=><button key={l.id} className="lot-row" onClick={()=>go('lot',l.id)}><span className="material-icon"><MaterialIcon id={l.category}/></span><span className="grow"><h3>{categoryOf(l.category).name[lang]}</h3><span className="meta">{l.quantity} {t(categoryOf(l.category).unit)} · {l.id.slice(0,6).toUpperCase()}</span></span><span className="end">{badge(l)}<small style={{display:'block',marginTop:4}}>{l.offers.length} {t('offers')}</small></span><ChevronRight size={16}/></button>;
  const emptyState=drafts.length?null:<div className="card empty"><span className="material-icon"><Package size={30}/></span><h3>{t('empty')}</h3><p>{t('emptyHint')}</p>{role==='collector'&&<button className="btn secondary" onClick={()=>go('create')}><Plus size={18}/>{t('create')}</button>}</div>;
@@ -294,19 +302,19 @@ export default function CollectorApp(){
  const statCards=<div className="stats"><div className="card stat"><span className="row"><IndianRupee size={18}/>{t('received')}</span><strong>{money(lots.reduce((s,l)=>s+received(l),0))}</strong></div><div className="card stat"><span className="row"><Clock size={18}/>{t('dues')}</span><strong>{money(lots.reduce((s,l)=>s+pending(l),0))}</strong></div></div>;
  const heading=(title:string,subtitle?:string,back=false)=><div className="page-heading"><div className="row">{back&&<button className="icon-btn" onClick={()=>go('lots')} aria-label={t('back')}><ArrowLeft size={20}/></button>}<div><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div></div>{!back&&<span className={'connection '+(!online?'is-offline':'')}>{online?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{syncing?t('syncing'):t(online?'online':'offline')}</span></span>}</div>;
 
- return <><Toaster position="top-center" richColors closeButton/><header className="app-header"><button className="brand" onClick={()=>go('home')} style={{border:0,background:'none',textAlign:'left',padding:0}}><span className="brand-mark"><Recycle size={25}/></span><span><strong>E-CHAKRA</strong><small>{t(role)} · {t('demo')}</small></span></button><div className="header-tools"><span className="tag grey desktop-only">SIH 26229</span><NativeSelect aria-label={t('language')} value={lang} onChange={e=>changeLanguage(e.target.value as Lang)}><option value="hi">हिन्दी</option><option value="mr">मराठी</option><option value="en">English</option></NativeSelect><button className="profile-button" aria-label={t('settings')} onClick={()=>{setProfile({...snapshot?.profile||profile,language:lang});go('settings')}}><User size={20}/></button></div></header>
- <div className="app-layout"><aside className="desktop-nav"><nav className="stack" style={{gap:6}}>{nav}</nav><div className="nav-footer"><button onClick={()=>void install()}><Download size={19}/>{t('install')}</button><button onClick={()=>changeRole(role==='collector'?'recycler':'collector')}><Store size={19}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button></div></aside>
+ return <><Toaster position="top-center" richColors closeButton/>{isPractice&&<div className="account-strip"><strong>{t('practiceName')}</strong><a href={import.meta.env.BASE_URL}>{t('exitPractice')}</a></div>}<header className="app-header"><button className="brand" onClick={()=>go('home')} style={{border:0,background:'none',textAlign:'left',padding:0}}><span className="brand-mark"><Recycle size={25}/></span><span><strong>E-CHAKRA</strong><small>{isPagesApp ? t(isPractice?'practiceName':'privateLedger') : <>{t(role)} · {t('demo')}</>}</small></span></button><div className="header-tools"><span className="tag grey desktop-only">SIH 26229</span><NativeSelect aria-label={t('language')} value={lang} onChange={e=>changeLanguage(e.target.value as Lang)}><option value="hi">हिन्दी</option><option value="mr">मराठी</option><option value="en">English</option></NativeSelect><button className="profile-button" aria-label={t('settings')} onClick={()=>{setProfile({...snapshot?.profile||profile,language:lang});go('settings')}}><User size={20}/></button></div></header>
+ <div className="app-layout"><aside className="desktop-nav"><nav className="stack" style={{gap:6}}>{nav}</nav><div className="nav-footer"><button onClick={()=>void install()}><Download size={19}/>{t('install')}</button>{!isPagesApp&&<button onClick={()=>changeRole(role==='collector'?'recycler':'collector')}><Store size={19}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button>}</div></aside>
  <main className="main-content">
  {error&&<div className="error" role="alert" style={{marginBottom:18}}><div className="row between"><p>{error}</p><button className="icon-btn" aria-label={t('close')} onClick={()=>setError('')}>×</button></div>{!snapshot&&<button className="btn secondary" onClick={()=>{setLoading(true);void sync().finally(()=>setLoading(false))}}>{t('retry')}</button>}</div>}
  {!loading&&!snapshot&&!canUseWorkspace&&<p className="soft-panel" role="status">{t('connectedFirst')}</p>}
  {loading&&!snapshot?<div className="card stack"><h1>E-CHAKRA</h1><p>{t('loading')}</p></div>:<>
- {page==='home'&&<div className="stack">{heading(role==='collector'?t('homeIntro'):t('buyerWorkspace'), role==='collector'?(t('greeting')+(snapshot?.profile.name?', '+snapshot.profile.name:'')+' · '+(snapshot?.profile.location||location)):t('buyerIntro'))}
+ {page==='home'&&<div className="stack">{heading(role==='collector'?t('homeIntro'):t('buyerWorkspace'), role==='collector'?(t('greeting')+(snapshot?.profile.name?', '+snapshot.profile.name:'')+((snapshot?.profile.location||location)?' · '+(snapshot?.profile.location||location):'')):t('buyerIntro'))}
  {role==='recycler'&&<div className="recycler-banner">{t('demoLimits')}</div>}
  {role==='collector'&&<div className="capture-card"><div className="capture-icon"><Camera size={31}/></div><div className="grow"><h2>{t('create')}</h2><p>{t('createHint')}</p><button className="btn" onClick={()=>go('create')} disabled={!snapshot}><Plus size={20}/>{t('create')}</button></div></div>}
  {statCards}{queuedDrafts}
  {(lots.length>0||drafts.length===0)&&<section><div className="section-head"><h2>{t('recent')}</h2><button className="btn ghost" onClick={()=>go('lots')}>{t('all')}<ChevronRight size={17}/></button></div>{lots.length?<div className="lot-list">{lots.slice(0,4).map(renderLot)}</div>:emptyState}</section>}
  <div className="soft-panel"><WifiOff size={24}/><div><h3>{t('saveOffline')}</h3><p>{t('offlineHint')}</p></div></div>
- <div className="row between wrap"><button className="demo-switch" onClick={()=>changeRole(role==='collector'?'recycler':'collector')}><Store size={16}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button><button className="btn ghost" onClick={()=>void install()}><Download size={17}/>{t('install')}</button></div>{sampleNote}</div>}
+ <div className="row between wrap">{!isPagesApp&&<button className="demo-switch" onClick={()=>changeRole(role==='collector'?'recycler':'collector')}><Store size={16}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button>}<button className="btn ghost" onClick={()=>void install()}><Download size={17}/>{t('install')}</button></div>{sampleNote}</div>}
  {page==='lots'&&<div className="stack">{heading(role==='recycler'?t('buyerWorkspace'):t('lots'))}<div className="toolbar"><div className="searchbox"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('search')} aria-label={t('search')}/></div><NativeSelect value={filter} onChange={e=>setFilter(e.target.value)} aria-label={t('status')}><option value="all">{t('filterAll')}</option>{(['open','accepted','handover','received','paid','disputed'] as const).map(s=><option value={s} key={s}>{t(s==='received'?'receivedStage':s)}</option>)}</NativeSelect><button className="icon-btn" disabled={!canUseWorkspace} onClick={()=>void refresh().catch(notifyError)} aria-label={t('refresh')}><RefreshCw size={19}/></button></div>{queuedDrafts}{lots.length?<div className="lot-list">{filteredLots.map(renderLot)}{filteredLots.length===0&&<p className="card">{t('emptyFilter')}</p>}</div>:emptyState}{role==='collector'&&<button className="btn primary" onClick={()=>go('create')}><Plus size={20}/>{t('create')}</button>}{sampleNote}</div>}
  {page==='create'&&<div className="stack">{heading(t('create'), undefined, true)}<form className="card stack" onSubmit={e=>{e.preventDefault();void createLot()}}>
  <div className="field"><label className="field-label">{t('photo')}</label><label className="photo-upload">{photo?<BlobPhoto blob={photo} alt={t('photo')}/>:<ImagePlus size={36}/>}<strong>{t(photo?'changePhoto':'addPhoto')}</strong><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" aria-label={t('photo')} onChange={e=>void attachPhoto(e.target.files?.[0])}/></label></div>
@@ -319,30 +327,40 @@ export default function CollectorApp(){
  <div className="soft-panel"><WifiOff size={20}/><p>{t('offlineHint')}</p></div><button className="btn primary full" disabled={busy||recording||recordPending||!snapshot} type="submit"><CloudUpload size={21}/>{t(busy?'saving':'save')}</button></form></div>}
  {page==='lot'&&!lot&&<div className="card stack">{heading(t('lotDetail'), undefined, true)}<p>{drafts.some(d=>d.id===lotId)?t('queued'):t('lotUnavailable')}</p></div>}
  {page==='lot'&&lot&&<div className="stack">{heading(t('lotDetail'), undefined, true)}
- <div className="card"><div className="detail-top">{lot.photoId?<BlobPhoto cacheKey={'media:'+snapshot!.scope+':'+lot.photoId} src={isPagesDemo?undefined:'/api/media?id='+lot.photoId} alt={t('photo')}/>:<span className="material-icon"><MaterialIcon id={lot.category} size={36}/></span>}<div className="grow"><h2>{categoryOf(lot.category).name[lang]}</h2><p className="caption">{lot.quantity} {t(categoryOf(lot.category).unit)} · {t(lot.condition)}</p><div style={{marginTop:7}}>{badge(lot)}</div></div></div><dl className="detail-meta"><div><dt>{t('reference')}</dt><dd>{lot.id.slice(0,8).toUpperCase()}</dd></div><div><dt>{t('location')}</dt><dd>{lot.location}</dd></div><div><dt>{t('created')}</dt><dd>{formatDate(lot.createdAt,lang)}</dd></div><div><dt>{t('estimate')}</dt><dd>{money(lot.quantity*categoryOf(lot.category).rate)} <span className="meta">{t('sample')}</span></dd></div></dl>{lot.notes&&<p className="caption" style={{marginTop:16,whiteSpace:'pre-wrap'}}>{lot.notes}</p>}{lot.audioId&&<AttachmentAudio cacheKey={'media:'+snapshot!.scope+':'+lot.audioId} src={isPagesDemo?undefined:'/api/media?id='+lot.audioId}/>}</div>
- <div className="row between wrap"><span className="tag grey">{t(role)} · {t('demo')}</span><button className="demo-switch" onClick={()=>changeRole(role==='collector'?'recycler':'collector',true)}><Store size={16}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button></div>
- {lot.stage==='open'&&<><div className="section-head"><h2>{t('offers')}</h2><small>{lot.offers.length} {t('offers')}</small></div>{lot.offers.length===0&&<div className="card stack"><h3>{t('noOffers')}</h3><p className="caption">{t('demoOffersHint')}</p><button className="btn secondary" disabled={busy||!canUseWorkspace} onClick={()=>void perform('sample_offers')}><Plus size={18}/>{t('demoOffers')}</button></div>}
- <OfferList key={lot.id} lot={lot} role={role} disabled={busy||!canUseWorkspace} t={t} onAccept={offerId=>void perform('accept_offer',{offerId})}/>
- {role==='recycler'&&<OfferForm key={lot.id} lot={lot} t={t} disabled={busy||!canUseWorkspace} perform={perform}/>}</>}
- {lot.acceptedOfferId&&<div className="card"><div className="row"><span className="material-icon"><Store/></span><div><span className="caption">{t('chosen')}</span><h3>{BUYERS.find(b=>b.id===selectedOffer(lot)?.buyerId)?.name}</h3></div></div><div className="breakdown total"><span>{t('net')}</span><span>{money(offerTotal(lot,selectedOffer(lot)!))}</span></div><p className="caption" style={{marginTop:10}}>{t('transportTerms')}</p></div>}
- {lot.stage==='accepted'&&(role==='collector'?<div className="soft-panel"><ClipboardCheck size={24}/><div><h3>{t('handover')}</h3><p>{t('handoverHint')}</p><button className="btn ghost" onClick={()=>changeRole('recycler',true)}>{t('switchBuyer')}</button></div></div>:<HandoverForm key={lot.id} lot={lot} t={t} disabled={busy||!canUseWorkspace} perform={perform}/>)}
- {lot.handover&&<div className="card stack"><div className="row"><ClipboardCheck size={23}/><h2>{t('reviewHandover')}</h2></div><div className="receipt-reference">{lot.handover.reference}</div><div className="breakdown"><span>{t('actualQty')}</span><strong>{lot.handover.quantity} {t(categoryOf(lot.category).unit)}</strong></div><div className="breakdown"><span>{t('finalAmount')}</span><strong>{money(lot.handover.amount)}</strong></div><div className="breakdown"><span>{t('handoverLocation')}</span><span>{lot.handover.location}</span></div>{lot.handover.confirmedAt?<div className="success-strip row"><CheckCircle2 size={18}/>{t('receivedStage')}</div>:<><p className="caption">{t('handoverWarning')}</p>{role==='collector'&&lot.stage==='handover'?<button className="btn primary" disabled={busy||!canUseWorkspace} onClick={()=>void perform('confirm_handover')}><CheckCircle2 size={20}/>{t('confirmHandover')}</button>:<button className="btn secondary" onClick={()=>changeRole('collector',true)}>{t('switchCollector')}</button>}</>}</div>}
+ <div className="card"><div className="detail-top">{lot.photoId?<BlobPhoto cacheKey={'media:'+snapshot!.scope+':'+lot.photoId} src={isPagesApp?undefined:'/api/media?id='+lot.photoId} alt={t('photo')}/>:<span className="material-icon"><MaterialIcon id={lot.category} size={36}/></span>}<div className="grow"><h2>{categoryOf(lot.category).name[lang]}</h2><p className="caption">{lot.quantity} {t(categoryOf(lot.category).unit)} · {t(lot.condition)}</p><div style={{marginTop:7}}>{badge(lot)}</div></div></div><dl className="detail-meta"><div><dt>{t('reference')}</dt><dd>{lot.id.slice(0,8).toUpperCase()}</dd></div><div><dt>{t('location')}</dt><dd>{lot.location}</dd></div><div><dt>{t('created')}</dt><dd>{formatDate(lot.createdAt,lang)}</dd></div><div><dt>{t('estimate')}</dt><dd>{money(lot.quantity*categoryOf(lot.category).rate)} <span className="meta">{t('sample')}</span></dd></div></dl>{lot.notes&&<p className="caption" style={{marginTop:16,whiteSpace:'pre-wrap'}}>{lot.notes}</p>}{lot.audioId&&<AttachmentAudio cacheKey={'media:'+snapshot!.scope+':'+lot.audioId} src={isPagesApp?undefined:'/api/media?id='+lot.audioId}/>}</div>
+ {!isPagesApp&&<div className="row between wrap"><span className="tag grey">{t(role)} · {t('demo')}</span><button className="demo-switch" onClick={()=>changeRole(role==='collector'?'recycler':'collector',true)}><Store size={16}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button></div>}
+ {lot.stage==='open'&&<><div className="section-head"><h2>{t('offers')}</h2><small>{lot.offers.length} {t('offers')}</small></div>{(!isPagesApp||isPractice)&&lot.offers.length===0&&<div className="card stack"><h3>{t('noOffers')}</h3><p className="caption">{t('demoOffersHint')}</p><button className="btn secondary" disabled={busy||!canUseWorkspace} onClick={()=>void perform('sample_offers')}><Plus size={18}/>{t('demoOffers')}</button></div>}
+ <OfferList key={lot.id} lot={lot} lang={lang} role={role} disabled={busy||!canUseWorkspace} t={t} onAccept={offerId=>void perform('accept_offer',{offerId})}/>
+ {(isPagesApp||role==='recycler')&&<OfferForm key={lot.id+':'+lot.offers.length} ledger={isPagesApp} lot={lot} t={t} disabled={busy||!canUseWorkspace} perform={perform}/>}</>}
+ {lot.acceptedOfferId&&<div className="card"><div className="row"><span className="material-icon"><Store/></span><div><span className="caption">{t('chosen')}</span><h3>{offerBuyerName(selectedOffer(lot))}</h3></div></div><div className="breakdown total"><span>{t('net')}</span><span>{money(offerTotal(lot,selectedOffer(lot)!))}</span></div><p className="caption" style={{marginTop:10}}>{t('transportTerms')}</p></div>}
+ {lot.stage==='accepted'&&(!isPagesApp&&role==='collector'?<div className="soft-panel"><ClipboardCheck size={24}/><div><h3>{t('handover')}</h3><p>{t('handoverHint')}</p><button className="btn ghost" onClick={()=>changeRole('recycler',true)}>{t('switchBuyer')}</button></div></div>:<HandoverForm key={lot.id} ledger={isPagesApp} lot={lot} t={t} disabled={busy||!canUseWorkspace} perform={perform}/>)}
+ {lot.handover&&<div className="card stack"><div className="row"><ClipboardCheck size={23}/><h2>{t('reviewHandover')}</h2></div><div className="receipt-reference">{lot.handover.reference}</div><div className="breakdown"><span>{t('actualQty')}</span><strong>{lot.handover.quantity} {t(categoryOf(lot.category).unit)}</strong></div><div className="breakdown"><span>{t('finalAmount')}</span><strong>{money(lot.handover.amount)}</strong></div><div className="breakdown"><span>{t('handoverLocation')}</span><span>{lot.handover.location}</span></div>{lot.handover.confirmedAt?<div className="success-strip row"><CheckCircle2 size={18}/>{t('receivedStage')}</div>:<><p className="caption">{t('handoverWarning')}</p>{role==='collector'&&lot.stage==='handover'?<button className="btn primary" disabled={busy||!canUseWorkspace} onClick={()=>void perform('confirm_handover')}><CheckCircle2 size={20}/>{t('confirmHandover')}</button>:!isPagesApp&&<button className="btn secondary" onClick={()=>changeRole('collector',true)}>{t('switchCollector')}</button>}</>}</div>}
  {lot.handover?.confirmedAt&&<div className="card stack"><h2>{t('payments')}</h2><div className="stats"><div><span className="caption">{t('received')}</span><h2 className="money-received">{money(received(lot))}</h2></div><div><span className="caption">{t('dues')}</span><h2 className="money-due">{money(pending(lot))}</h2></div></div>{lot.payments.map(p=><div className="payment-item" key={p.id}><div className="row between"><strong>{money(p.amount)}</strong><span className={'tag '+(p.confirmedAt?'':'gold')}>{t(p.confirmedAt?'confirmed':'pendingConfirm')}</span></div><small>{t(p.method)} · {formatDate(p.createdAt,lang)} {p.reference&&' · '+p.reference}</small>{role==='collector'&&!p.confirmedAt&&lot.stage==='received'&&<><p className="caption" style={{marginTop:9}}>{t('paymentHint')}</p><button className="btn primary full" style={{marginTop:12}} disabled={busy||!canUseWorkspace} onClick={()=>void perform('confirm_payment',{paymentId:p.id})}>{t('confirmPayment')}</button></>}</div>)}
- {role==='recycler'&&lot.stage==='received'&&unrecordedBalance(lot)>0&&<PaymentForm key={lot.id+':'+lot.version} lot={lot} t={t} disabled={busy||!canUseWorkspace} perform={perform}/>}
- {role==='collector'&&lot.stage==='received'&&lot.payments.length===0&&<button className="btn secondary" onClick={()=>changeRole('recycler',true)}>{t('switchBuyer')}</button>}
+ {(isPagesApp||role==='recycler')&&lot.stage==='received'&&unrecordedBalance(lot)>0&&<PaymentForm ledger={isPagesApp} key={lot.id+':'+lot.version} lot={lot} t={t} disabled={busy||!canUseWorkspace} perform={perform}/>}
+ {!isPagesApp&&role==='collector'&&lot.stage==='received'&&lot.payments.length===0&&<button className="btn secondary" onClick={()=>changeRole('recycler',true)}>{t('switchBuyer')}</button>}
  <button className="btn secondary full" onClick={()=>downloadReceipt(lot)}><Download size={18}/>{t('receipt')}</button></div>}
- {lot.stage==='disputed'&&<div className="issue-panel"><h3>{t('disputed')}</h3><p>{t('issueNotice')}</p><button className="btn ghost" onClick={()=>downloadReceipt(lot)}>{t('receipt')}</button></div>}
+ {lot.stage==='disputed'&&<div className="issue-panel"><h3>{t('disputed')}</h3><p>{t('issueNotice')}</p>{isPagesApp&&<button className="btn secondary" onClick={()=>setIssueDialog('resolve')}>{t('resolveIssue')}</button>}<button className="btn ghost" onClick={()=>downloadReceipt(lot)}>{t('receipt')}</button></div>}
  <div className="card"><h2>{t('timeline')}</h2><div className="timeline">{lot.events.map((e,i)=><div className="timeline-item" key={i}><span className="timeline-dot"/><div><strong>{t(EVENT_NAMES[e.action]||'done')}</strong><small>{t(e.role)} · {formatDate(e.at,lang)}</small></div></div>)}</div></div>
- {role==='collector'&&['accepted','handover','received'].includes(lot.stage)&&<button className="btn danger" onClick={()=>setReportOpen(true)}><AlertTriangle size={18}/>{t('report')}</button>}
+ {role==='collector'&&['accepted','handover','received'].includes(lot.stage)&&<button className="btn danger" onClick={()=>setIssueDialog('report')}><AlertTriangle size={18}/>{t('report')}</button>}
  {sampleNote}</div>}
  {page==='prices'&&<div className="stack">{heading(t('pricesTitle'), t('pricesHint'))}<div className="row between wrap"><span className="row caption"><MapPin size={17}/>{snapshot?.profile.location||location}</span><span className="tag grey">{t('sample')}</span></div><div className="price-grid">{CATEGORIES.map(c=><div className="card price-card" key={c.id}><div className="row between"><span className="material-icon"><MaterialIcon id={c.id}/></span><button className="icon-btn" onClick={()=>speak(c.name[lang]+' '+c.rate+' '+(lang==='en'?'rupees per ':lang==='hi'?'रुपये प्रति ':'रुपये प्रति ')+t(c.unit))} aria-label={t('listen')+' '+c.name[lang]}><Volume2 size={18}/></button></div><h3>{c.name[lang]}</h3><strong>{money(c.rate)} <small>/ {t(c.unit)}</small></strong><small>{t('referenceDate')}</small></div>)}</div>{sampleNote}</div>}
  {page==='records'&&<div className="stack">{heading(t('recordsTitle'), t('recordsHint'))}{statCards}{confirmedLots.length>0?<><div className="card" style={{padding:0}}>{confirmedLots.map(l=><div className="history-card" key={l.id}><div className="row between"><div><h3>{categoryOf(l.category).name[lang]}</h3><small>{l.handover?.reference}</small></div>{badge(l)}</div><div className="grid-2" style={{marginTop:15}}><div><small>{t('received')}</small><h3 className="money-received">{money(received(l))}</h3></div><div><small>{t('dues')}</small><h3 className="money-due">{money(pending(l))}</h3></div></div><div className="row between"><button className="btn ghost" onClick={()=>go('lot',l.id)}>{t('lotDetail')}<ChevronRight size={16}/></button><button className="icon-btn" aria-label={t('receipt')} onClick={()=>downloadReceipt(l)}><Download size={18}/></button></div></div>)}</div><button className="btn secondary" onClick={exportRecords}><Download size={18}/>{t('export')}</button></>:<div className="card empty"><span className="material-icon"><ReceiptText size={28}/></span><p>{t('noRecords')}</p></div>}{sampleNote}</div>}
  {page==='help'&&<div className="stack">{heading(t('helpTitle'))}{([{icon:Battery,title:'batteryTitle',text:'batteryText'},{icon:MonitorOff,title:'crtTitle',text:'crtText'},{icon:Cable,title:'cableTitle',text:'cableText'}] as const).map(s=><div className="card safety-card" key={s.title}><span className="material-icon"><s.icon size={25}/></span><div><h2>{t(s.title)}</h2><p>{t(s.text)}</p><button className="btn ghost" onClick={()=>speak(t(s.text))}><Volume2 size={18}/>{t('listen')}</button></div></div>)}
- <div className="card stack"><h2>{t('demoGuide')}</h2><p>{t('demoSteps')}</p><button className="btn secondary" onClick={()=>changeRole(role==='collector'?'recycler':'collector')}><Store size={18}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button><p className="caption">{t('demoLimits')}</p></div><div className="card stack"><h3>{t('install')}</h3><p>{t('installHint')}</p><button className="btn secondary" onClick={()=>void install()}><Download size={18}/>{t('install')}</button></div></div>}
- {page==='settings'&&<div className="stack">{heading(t('settings'))}<form className="card stack" onSubmit={e=>{e.preventDefault();if(!canUseWorkspace||!snapshot){toast.error(t('onlineOnly'));return}setBusy(true);void api({action:'profile',profile:{...profile,language:lang}},snapshot.scope).then(()=>refresh()).then(s=>{if(s?.scope===snapshot.scope){setLocation(s.profile.location);toast.success(t('savedProfile'))}}).catch(e=>{notifyError(e);void refresh().catch(()=>{})}).finally(()=>setBusy(false))}}><Field label={t('name')}><input maxLength={60} value={profile.name} onChange={e=>setProfile({...profile,name:e.target.value})}/></Field><Field label={t('location')}><input minLength={2} maxLength={150} required value={profile.location} onChange={e=>setProfile({...profile,location:e.target.value})}/></Field><Field label={t('language')}><NativeSelect value={lang} onChange={e=>changeLanguage(e.target.value as Lang)}><option value="hi">हिन्दी</option><option value="mr">मराठी</option><option value="en">English</option></NativeSelect></Field><button className="btn primary" disabled={busy||!canUseWorkspace||!snapshot}>{t('saveProfile')}</button></form><button className="btn secondary" onClick={()=>changeRole(role==='collector'?'recycler':'collector')}><Store size={19}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button><button className="btn secondary" onClick={()=>void install()}><Download size={18}/>{t('install')}</button><ClearDeviceButton lang={lang}/><p className="caption">{t('demoLimits')}</p></div>}
+ <div className="card stack"><h2>{t(isPagesApp?'ledgerGuide':'demoGuide')}</h2><p>{t(isPagesApp?'ledgerSteps':'demoSteps')}</p>{!isPagesApp&&<button className="btn secondary" onClick={()=>changeRole(role==='collector'?'recycler':'collector')}><Store size={18}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button>}{!isPagesApp&&<p className="caption">{t('demoLimits')}</p>}</div><div className="card stack"><h3>{t('install')}</h3><p>{t('installHint')}</p><button className="btn secondary" onClick={()=>void install()}><Download size={18}/>{t('install')}</button></div></div>}
+ {page==='settings'&&<div className="stack">{heading(t('settings'))}<form className="card stack" onSubmit={e=>{e.preventDefault();if(!canUseWorkspace||!snapshot){toast.error(t('onlineOnly'));return}setBusy(true);void api({action:'profile',profile:{...profile,language:lang}},snapshot.scope).then(()=>refresh()).then(s=>{if(s?.scope===snapshot.scope){setLocation(s.profile.location);toast.success(t('savedProfile'))}}).catch(e=>{notifyError(e);void refresh().catch(()=>{})}).finally(()=>setBusy(false))}}><Field label={t('name')}><input maxLength={60} value={profile.name} onChange={e=>setProfile({...profile,name:e.target.value})}/></Field><Field label={t('location')}><input minLength={2} maxLength={150} required value={profile.location} onChange={e=>setProfile({...profile,location:e.target.value})}/></Field><Field label={t('language')}><NativeSelect value={lang} onChange={e=>changeLanguage(e.target.value as Lang)}><option value="hi">हिन्दी</option><option value="mr">मराठी</option><option value="en">English</option></NativeSelect></Field><button className="btn primary" disabled={busy||!canUseWorkspace||!snapshot}>{t('saveProfile')}</button></form>{!isPagesApp&&<button className="btn secondary" onClick={()=>changeRole(role==='collector'?'recycler':'collector')}><Store size={19}/>{t(role==='collector'?'switchBuyer':'switchCollector')}</button>}<button className="btn secondary" onClick={()=>void install()}><Download size={18}/>{t('install')}</button><ClearDeviceButton lang={lang}/>{!isPagesApp&&<p className="caption">{t('demoLimits')}</p>}</div>}
  </>}
  </main></div><nav className="bottom-nav" aria-label="Main navigation">{nav}</nav>
- <Dialog open={reportOpen} onOpenChange={setReportOpen}><DialogContent><DialogHeader><DialogTitle>{t('report')}</DialogTitle><DialogDescription>{t('reason')}</DialogDescription></DialogHeader><form className="stack" onSubmit={e=>{e.preventDefault();void perform('dispute',{reason:issue})}}><Field label={t('reason')}><textarea required minLength={5} maxLength={200} value={issue} onChange={e=>setIssue(e.target.value)}/></Field><button className="btn danger" disabled={busy||!canUseWorkspace}>{t('report')}</button></form></DialogContent></Dialog>
+ <Dialog open={issueDialog!==null} onOpenChange={open=>{if(!open){setIssueDialog(null);setIssue('')}}}>
+  <DialogContent><DialogHeader>
+   <DialogTitle>{t(issueDialog==='resolve'?'resolveIssue':'report')}</DialogTitle>
+   <DialogDescription>{t(issueDialog==='resolve'?'resolutionNote':'reason')}</DialogDescription>
+  </DialogHeader><form className="stack" onSubmit={e=>{
+   e.preventDefault();void perform(issueDialog==='resolve'?'resolve_issue':'dispute',{reason:issue});
+  }}>
+   <Field label={t(issueDialog==='resolve'?'resolutionNote':'reason')}><textarea required minLength={5} maxLength={200} value={issue} onChange={e=>setIssue(e.target.value)}/></Field>
+   <button className={'btn '+(issueDialog==='resolve'?'primary':'danger')} disabled={busy||!canUseWorkspace}>{t(issueDialog==='resolve'?'resolveIssue':'report')}</button>
+  </form></DialogContent>
+ </Dialog>
  </>;
 }
 

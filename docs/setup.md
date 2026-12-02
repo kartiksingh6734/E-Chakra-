@@ -67,7 +67,7 @@ The development server intentionally does not register the production service wo
 | Missing `dist/server/wrangler.json` | Run `pnpm run build` first |
 | Missing database table | Run `pnpm run db:local`, then restart development |
 | Port 5173 occupied | Stop your other local development server and restart `pnpm run dev` |
-| Reviewer needs a public demo | Open the [GitHub Pages prototype](https://kartiksingh6734.github.io/E-Chakra-/) and select the walkthrough |
+| Reviewer needs a public demo | Open the [GitHub Pages prototype](https://kartiksingh6734.github.io/E-Chakra-/) and select **Open practice workspace** |
 | Camera/microphone blocked | Check browser permissions and secure-context support; file upload remains available |
 | Sample quotes expired | Create a new demo lot; quotes have a three-day validity period |
 

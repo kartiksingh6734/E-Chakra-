@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Lang } from '@/lib/domain';
-import { clearDeviceData, deviceIsActive, deviceMarker, isPagesDemo, languageKey, reopenDevice, watchDevice } from '@/lib/device-storage';
+import { clearDeviceData, deviceIsActive, deviceMarker, isPagesApp, isPractice, languageKey, reopenDevice, watchDevice } from '@/lib/device-storage';
 
 const copy = {
   en: {
@@ -42,26 +42,34 @@ const copy = {
 
 const localCopy = {
   en: {
-    clear: 'Delete demo data on this device',
-    confirm: 'Permanently delete the demo records, drafts, photos and recordings for every E-CHAKRA account in this browser? These records cannot be restored.',
+    clear: 'Delete local account data on this device',
+    confirm: 'Permanently delete the records, drafts, photos and recordings for every E-CHAKRA account in this browser? These records cannot be restored.',
     reopen: 'Open an empty workspace',
-    resume: 'Your demo records on this device have been deleted. You can start a new workspace.',
+    resume: 'Your local records on this device have been deleted. You can start a new workspace.',
   },
   hi: {
-    clear: 'इस डिवाइस से डेमो डेटा हटाएं',
-    confirm: 'इस ब्राउज़र के सभी E-CHAKRA खातों के डेमो रिकॉर्ड, ड्राफ़्ट, फोटो और रिकॉर्डिंग हमेशा के लिए हटाएं? इन्हें वापस नहीं लाया जा सकता।',
+    clear: 'इस डिवाइस से खातों का डेटा हटाएं',
+    confirm: 'इस ब्राउज़र के सभी E-CHAKRA खातों के रिकॉर्ड, ड्राफ़्ट, फोटो और रिकॉर्डिंग हमेशा के लिए हटाएं? इन्हें वापस नहीं लाया जा सकता।',
     reopen: 'खाली वर्कस्पेस खोलें',
-    resume: 'इस डिवाइस के डेमो रिकॉर्ड हटा दिए गए हैं। आप नया वर्कस्पेस शुरू कर सकते हैं।',
+    resume: 'इस डिवाइस के रिकॉर्ड हटा दिए गए हैं। आप नया वर्कस्पेस शुरू कर सकते हैं।',
   },
   mr: {
-    clear: 'या डिव्हाइसवरील डेमो डेटा हटवा',
-    confirm: 'या ब्राउझरमधील सर्व E-CHAKRA खात्यांच्या डेमो नोंदी, मसुदे, फोटो व रेकॉर्डिंग कायमचे हटवायचे? या नोंदी परत मिळवता येणार नाहीत.',
+    clear: 'या डिव्हाइसवरील खात्यांचा डेटा हटवा',
+    confirm: 'या ब्राउझरमधील सर्व E-CHAKRA खात्यांच्या नोंदी, मसुदे, फोटो व रेकॉर्डिंग कायमचे हटवायचे? या नोंदी परत मिळवता येणार नाहीत.',
     reopen: 'रिकामी कार्यजागा उघडा',
-    resume: 'या डिव्हाइसवरील डेमो नोंदी हटवल्या आहेत. तुम्ही नवी कार्यजागा सुरू करू शकता.',
+    resume: 'या डिव्हाइसवरील नोंदी हटवल्या आहेत. तुम्ही नवी कार्यजागा सुरू करू शकता.',
   },
 };
 function deviceCopy(lang: Lang) {
-  return isPagesDemo ? { ...copy[lang], ...localCopy[lang] } : copy[lang];
+  if (!isPagesApp) return copy[lang];
+  const labels = { ...copy[lang], ...localCopy[lang] };
+  if (!isPractice) return labels;
+  const practice = {
+    en: ['Clear practice data', 'Delete the practice records, photos and drafts in this browser?', 'Restart practice', 'Practice data has been cleared. Restart with a sample lot.'],
+    hi: ['अभ्यास डेटा हटाएं', 'इस ब्राउज़र के अभ्यास रिकॉर्ड, फोटो और ड्राफ़्ट हटाएं?', 'अभ्यास फिर शुरू करें', 'अभ्यास डेटा हटा दिया गया है। नमूना खेप से फिर शुरू करें।'],
+    mr: ['सरावाचा डेटा हटवा', 'या ब्राउझरमधील सरावाच्या नोंदी, फोटो आणि मसुदे हटवायचे?', 'सराव पुन्हा सुरू करा', 'सरावाचा डेटा हटवला आहे. नमुना खेपेसह पुन्हा सुरू करा.'],
+  }[lang];
+  return { ...labels, clear: practice[0], confirm: practice[1], reopen: practice[2], resume: practice[3] };
 }
 
 export function ClearDeviceButton({ lang }: { lang: Lang }) {

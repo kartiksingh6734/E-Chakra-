@@ -11,66 +11,78 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 
 type FormProps = {
   lot: Lot;
+  ledger?: boolean;
   disabled: boolean;
   t: (key: Key) => string;
   perform: (action: string, fields: Record<string, unknown>) => Promise<void>;
 };
 
-export function OfferForm({ lot, disabled, t, perform }: FormProps) {
+function defaultExpiry() {
+  const date = new Date(Date.now() + 3 * 86400000);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+export function OfferForm({ lot, ledger, disabled, t, perform }: FormProps) {
   const category = categoryOf(lot.category);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    void perform('create_offer', {
-      buyerId: data.get('buyer'), rate: Number(data.get('rate')),
+    const expiry = new Date(String(data.get('expires')));
+    const buyer = ledger
+      ? { buyerName: data.get('buyer'), expiresAt: Number.isFinite(expiry.getTime()) ? expiry.toISOString() : '' }
+      : { buyerId: data.get('buyer') };
+    void perform(ledger ? 'record_quote' : 'create_offer', {
+      ...buyer, rate: Number(data.get('rate')),
       charge: Number(data.get('charge')), pickup: data.get('transport') === 'pickup',
     });
   }
   return <form className="card stack" onSubmit={submit}>
-    <h2>{t('submitOffer')}</h2>
+    <h2>{t(ledger ? 'recordQuote' : 'submitOffer')}</h2>
+    {ledger ? <Field label={t('buyerName')}><input name="buyer" required minLength={2} maxLength={80}/></Field> :
     <Field label={t('buyer')}><NativeSelect name="buyer">
       {BUYERS.filter(buyer => validBuyer(lot, buyer.id)).map(buyer => <option key={buyer.id} value={buyer.id}>{buyer.name}</option>)}
-    </NativeSelect></Field>
+    </NativeSelect></Field>}
     <div className="grid-2">
-      <Field label={t('rate')+' / '+t(category.unit)}><input name="rate" required type="number" min=".01" max="1000000" step=".01" defaultValue={category.rate}/></Field>
+      <Field label={t('rate')+' / '+t(category.unit)}><input name="rate" required type="number" min=".01" max="1000000" step=".01" defaultValue={ledger ? undefined : category.rate}/></Field>
       <Field label={t('transport')}><input name="charge" required type="number" min="0" step=".01" defaultValue="0"/></Field>
     </div>
     <Field label={t('pickup')}><NativeSelect name="transport">
       <option value="pickup">{t('pickup')}</option><option value="dropoff">{t('dropoff')}</option>
     </NativeSelect></Field>
-    <button className="btn primary" disabled={disabled}>{t('submitOffer')}</button>
+    {ledger && <Field label={t('validUntil')}><input name="expires" required type="datetime-local" defaultValue={defaultExpiry()}/></Field>}
+    <button className="btn primary" disabled={disabled}>{t(ledger ? 'saveQuote' : 'submitOffer')}</button>
   </form>;
 }
 
-export function HandoverForm({ lot, disabled, t, perform }: FormProps) {
+export function HandoverForm({ lot, ledger, disabled, t, perform }: FormProps) {
   const unit = categoryOf(lot.category).unit;
   const increment = unit === 'piece' ? 1 : 0.01;
   const offer = selectedOffer(lot);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    void perform('propose_handover', {
+    void perform(ledger ? 'enter_handover' : 'propose_handover', {
       quantity: Number(data.get('quantity')), amount: Number(data.get('amount')), location: data.get('location'),
     });
   }
   return <form className="card stack" onSubmit={submit}>
-    <h2>{t('propose')}</h2>
+    <h2>{t(ledger ? 'enterHandover' : 'propose')}</h2>
     <div className="grid-2">
       <Field label={t('actualQty')+' ('+t(unit)+')'}><input name="quantity" required type="number" min={increment} step={increment} max="100000" defaultValue={lot.quantity}/></Field>
       <Field label={t('finalAmount')}><input name="amount" required type="number" min=".01" step=".01" max="100000000" defaultValue={offer ? offerTotal(lot, offer) : ''}/></Field>
     </div>
     <Field label={t('handoverLocation')}><input name="location" required minLength={2} maxLength={150} defaultValue={lot.location}/></Field>
-    <button className="btn primary" disabled={disabled}>{t('propose')}</button>
+    <button className="btn primary" disabled={disabled}>{t(ledger ? 'enterHandover' : 'propose')}</button>
   </form>;
 }
 
-export function PaymentForm({ lot, disabled, t, perform }: FormProps) {
+export function PaymentForm({ lot, ledger, disabled, t, perform }: FormProps) {
   const balance = unrecordedBalance(lot);
   const [method, setMethod] = useState('cash');
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    void perform('record_payment', {
+    void perform(ledger ? 'log_payment' : 'record_payment', {
       amount: Number(data.get('amount')), method, reference: data.get('reference') ?? '',
     });
   }

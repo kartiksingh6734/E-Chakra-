@@ -31,17 +31,17 @@ The core journey is **create lot → compare offers → agree handover → confi
 | Available in this build | Boundary |
 | --- | --- |
 | IndexedDB draft queue, PWA manifest and service worker | Open online first; actual Android offline/reload acceptance is pending |
-| Persistent lot records and private photo/audio storage | Hosted demo uses one account's private workspace |
-| Offer comparison, transport deductions and expiry checks | Buyer names, distances and rates are synthetic |
-| Proposed handover terms and collector confirmation | Recycler role switching simulates the counterparty |
+| Lot records, photos and voice notes | GitHub Pages stores them in the signed-in collector’s browser |
+| Compare named buyer quotes, transport charges and expiry | The collector enters quotes. The price guide shows sample rates. |
+| Handover terms and collector confirmation | The collector records agreed terms. The separate Worker demo includes a recycler role. |
 | Partial payments, receipt confirmation, receipts and CSV export | Records external cash/UPI payments; does not transfer money |
-| Issue reporting | Freezes the transaction; staff resolution is not implemented |
+| Issues and resolutions | The collector can pause a lot and record the outcome to resume it. |
 
 Manual category selection and simple eligibility rules are implemented. **Trained AI, live market prices, verified recycler onboarding, independent participant accounts, reward payouts and measured field impact remain future work.** See the [status matrix](docs/requirements.md).
 
 ## Try it
 
-Open the **[E-CHAKRA prototype on GitHub Pages](https://kartiksingh6734.github.io/E-Chakra-/)**. Anyone can watch the collector walkthrough. [Connect Google and phone sign-in](docs/github-pages.md) to open account workspaces. The [local setup](docs/setup.md) also runs without a cloud account or API key.
+Open the **[E-CHAKRA prototype on GitHub Pages](https://kartiksingh6734.github.io/E-Chakra-/)**. [Open the practice workspace](https://kartiksingh6734.github.io/E-Chakra-/?practice=1) to create a lot, enter buyer quotes, settle a handover and download receipts. Practice starts with a sample lot and keeps its own records on this device. [Connect Google and phone sign-in](docs/github-pages.md) to open account workspaces. The [local setup](docs/setup.md) also runs without a cloud account or API key.
 
 ```bash
 git clone https://github.com/kartiksingh6734/E-Chakra-.git
@@ -57,7 +57,7 @@ Open `http://localhost:5173`. Follow the [demo guide](docs/demo.md); no customer
 
 ## Technical choice
 
-**React + TypeScript + Tailwind → Worker API through Vinext → D1 SQLite and R2**, with **IndexedDB + Cache Storage** on the device. This prototype uses D1/Worker in place of the presentation's PostgreSQL/Express proposal. The [architecture](docs/system-architecture.md) explains the decision and planned ML boundary.
+The GitHub Pages app runs React and TypeScript, uses Firebase for sign-in and stores collector records in IndexedDB. A service worker caches the app for offline use. The separate Worker version uses Vinext, D1 and R2. This prototype uses D1/Worker in place of the presentation's PostgreSQL/Express proposal. The [architecture](docs/system-architecture.md) explains the decision and planned ML boundary.
 
 ## Evidence and ownership
 

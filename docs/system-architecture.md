@@ -4,7 +4,9 @@
 
 ## GitHub Pages version
 
-GitHub Pages serves the React application and walkthrough. When the maintainer connects a Firebase project, Google or SMS sign-in supplies the user's identity. IndexedDB stores that user's lots, photos and receipts on this device. Collector and recycler actions use the same transaction rules. A service worker caches the app shell for offline use. The Pages version has no server-side ledger or cross-device record sync. [Firebase setup](github-pages.md)
+GitHub Pages serves the React app. Firebase Authentication identifies each Google or mobile account. IndexedDB stores that collector’s lots, attachments, quotes, handovers and receipts in this browser. The collector enters quotes received outside the app and confirms payments as they arrive. A service worker caches the application for offline use after the first visit. [Firebase setup](github-pages.md)
+
+The [practice workspace](https://kartiksingh6734.github.io/E-Chakra-/?practice=1) opens without an account. It uses a separate IndexedDB database and starts with a sample lot. Clearing practice data never clears account records. Each device keeps its own ledgers.
 
 ## Worker version
 

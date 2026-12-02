@@ -81,9 +81,30 @@ with sync_playwright() as pw:
         expect(page.locator(".detail-top img")).to_have_attribute(
             "src", re.compile("^blob:")
         )
-        btn("Add demo offers").click()
-        expect(page.locator(".offer-card")).to_have_count(2)
-        print("PASS account-scoped lot creation, attachment, offers.", flush=True)
+        page.get_by_label("Buyer or shop name").fill("Example Buyer")
+        page.locator('input[name="rate"]').fill("50")
+        btn("Save quote").click()
+        expect(page.locator(".offer-card")).to_contain_text("Example Buyer")
+        print(
+            "PASS account-scoped lot creation, attachment and named quote.", flush=True
+        )
+
+        practice = ctx.new_page()
+        practice.goto(SITE + "?practice=1")
+        expect(practice.get_by_role("link", name="Exit practice")).to_be_visible()
+        expect(practice.locator("main .lot-row")).to_have_count(1)
+        expect(practice.locator("main .lot-row")).to_contain_text("Wires & cables")
+        expect(practice.get_by_text("Circuit boards", exact=True)).to_have_count(0)
+        practice.get_by_role("button", name="Profile & language", exact=True).click()
+        practice.once("dialog", lambda dialog: dialog.accept())
+        practice.get_by_role("button", name="Clear practice data").click()
+        practice.get_by_role("button", name="Restart practice").click()
+        expect(practice.locator("main .lot-row")).to_have_count(1)
+        practice.close()
+        print(
+            "PASS resetting practice keeps the signed-in ledger and its attachment.",
+            flush=True,
+        )
         page.reload()
         expect(page.get_by_text("Google lot " + test_id, exact=True)).to_be_visible()
         second_tab = ctx.new_page()
@@ -129,6 +150,40 @@ with sync_playwright() as pw:
         expect(page.locator("main .lot-row")).to_have_count(1)
         page.locator("main .lot-row").click()
         expect(page.get_by_text("Google lot " + test_id)).to_be_visible()
+        btn("Choose this offer").click()
+        btn("Record handover terms").click()
+        btn("Confirm handover").click()
+        btn("Report an issue").click()
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_role("textbox").fill("Check the receipt amount")
+        dialog.get_by_role("button", name="Report an issue").click()
+        btn("Record resolution").click()
+        dialog.get_by_role("textbox").fill("Collector checked the receipt")
+        dialog.get_by_role("button", name="Record resolution").click()
+
+        page.get_by_label("Amount", exact=True).fill("100")
+        btn("Record payment").click()
+        btn("I received this money").click()
+        expect(page.locator(".money-due")).to_contain_text("150.00")
+        page.get_by_label("Payment method", exact=True).select_option("upi")
+        page.get_by_label("Payment reference", exact=True).fill("EXAMPLE-REF")
+        btn("Record payment").click()
+        btn("I received this money").click()
+        expect(page.locator(".money-due")).to_contain_text("0.00")
+        expect(page.locator(".money-received")).to_contain_text("250.00")
+        with page.expect_download() as receipt:
+            btn("Download receipt").click()
+        text = receipt.value.path().read_text()
+        assert "Buyer: Example Buyer" in text and "EXAMPLE-REF" in text
+        btn("Records").click()
+        with page.expect_download() as export:
+            btn("Export records").click()
+        csv = export.value.path().read_text()
+        assert '"Example Buyer"' in csv and '"paid"' in csv
+        print(
+            "PASS quoted lot to paid receipt, dispute resolution and CSV export.",
+            flush=True,
+        )
         assert not errors, errors
         assert not forbidden_api, forbidden_api
         print(

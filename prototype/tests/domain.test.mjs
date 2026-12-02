@@ -93,3 +93,38 @@ test('custom quotes require a positive net amount and a boolean pickup choice', 
  const quoted = act(lot, 'create_offer', 'recycler', {...quote, charge: 0.09});
  assert.equal(offerTotal(lot, quoted.offers[0]), 0.01);
 });
+
+test('device ledger keeps named quotes, measured handovers and partial receipts with their collector', () => {
+ const now = new Date('2027-01-10T12:00:00Z');
+ const step = (lot, action, fields = {}) => mutateLot(lot, {
+  id: lot.id, version: lot.version, opId: crypto.randomUUID(), role: 'collector', action, ...fields,
+ }, now, 'ledger');
+ const quote = {buyerName: '  Example Shop  ', expiresAt: '2027-01-11T12:00:00Z', rate: 25.50, charge: 5, pickup: true};
+ let lot = base();
+ assert.throws(() => act(lot, 'record_quote', 'collector', quote), /collector ledger/);
+ assert.throws(() => step(lot, 'record_quote', {...quote, buyerName: ' '}), /buyer name/);
+ assert.throws(() => step(lot, 'record_quote', {...quote, expiresAt: now.toISOString()}), /future/);
+ lot = step(lot, 'record_quote', quote);
+ assert.equal(lot.offers[0].buyerName, 'Example Shop');
+ lot = step(lot, 'record_quote', {...quote, buyerName: 'Example SHOP', rate: 30});
+ assert.equal(lot.offers.length, 1);
+ lot = step(lot, 'record_quote', {...quote, buyerName: 'Second Shop'});
+ assert.equal(lot.offers.length, 2);
+ lot = step(lot, 'accept_offer', {offerId: lot.offers[0].id});
+ const resolve = current => step(step(current,'dispute',{reason:'Check the recorded terms'}),'resolve_issue',{reason:'Both entries have been checked'});
+ assert.equal(resolve(lot).stage, 'accepted');
+ lot = step(lot, 'enter_handover', {quantity: 9, amount: 260.10, location: 'Receiving desk'});
+ assert.equal(resolve(lot).stage, 'handover');
+ lot = step(lot, 'confirm_handover');
+ lot = step(lot, 'log_payment', {amount: 60.10, method: 'cash'});
+ assert.equal(received(lot), 0);
+ lot = step(lot, 'confirm_payment', {paymentId: lot.payments[0].id});
+ lot = resolve(lot);
+ assert.equal(lot.stage, 'received');
+ assert.equal(pending(lot), 200);
+ lot = step(lot, 'log_payment', {amount: 200, method: 'upi', reference: 'EXAMPLE-1234'});
+ lot = step(lot, 'confirm_payment', {paymentId: lot.payments[1].id});
+ assert.equal(lot.stage, 'paid');
+ assert.equal(received(lot), 260.10);
+ assert.ok(lot.events.every(event => event.role === 'collector'));
+});

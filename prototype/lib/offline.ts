@@ -1,6 +1,6 @@
 import type {Draft,Lot,Profile} from './domain';
 export interface Snapshot {scope:string;lots:Lot[];profile:Profile;savedAt?:string}
-import {deviceSignal, isPagesDemo, pagesScope} from './device-storage';
+import {deviceSignal, isPagesApp, pagesScope} from './device-storage';
 import {result, withStore} from './device-db';
 
 export function read<T>(key:string,scope?:string):Promise<T|undefined>{
@@ -19,7 +19,7 @@ export function saveSnapshot(snapshot:Snapshot) {
  });
 }
 export async function readActiveSnapshot(){
- if(isPagesDemo){
+ if(isPagesApp){
   const scope=pagesScope();
   return read<Snapshot>('snapshot:'+scope,scope);
  }
@@ -60,7 +60,7 @@ export function withSavedLot(snapshot:Snapshot,lot:Lot):Snapshot {
  if(existing && existing.version>lot.version)return snapshot;
  const lots=[lot,...snapshot.lots.filter(item=>item.id!==lot.id)];
  lots.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
- return {...snapshot,lots:lots.slice(0,500),savedAt:new Date().toISOString()};
+ return {...snapshot,lots:isPagesApp?lots:lots.slice(0,500),savedAt:new Date().toISOString()};
 }
 
 // Commit the server acknowledgement and dequeue together. If the tab closes or
@@ -89,7 +89,7 @@ async function checkResponse(response:Response,message:string) {
 export function api():Promise<Snapshot>;
 export function api<T=unknown>(input:unknown,scope:string):Promise<T>;
 export async function api(input?:unknown,scope?:string) {
- if(isPagesDemo){
+ if(isPagesApp){
   const current=scope??pagesScope();
   const {localRequest}=await import('../github-pages/store');
   return localRequest(current,input);
@@ -100,7 +100,7 @@ export async function api(input?:unknown,scope?:string) {
  return r.json();
 }
 export async function upload(scope:string,id:string,blob:Blob){
- if(isPagesDemo){
+ if(isPagesApp){
   const {saveMedia}=await import('../github-pages/store');
   return saveMedia(scope,id,blob);
  }
