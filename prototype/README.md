@@ -2,7 +2,7 @@
 
 This directory contains the executable collector prototype and recycler demo mode.
 
-[Project overview](../README.md) · [Run locally](../docs/setup.md) · [Demo](../docs/demo.md) · [Architecture](../docs/system-architecture.md) · [Tests](../docs/testing.md) · [Limitations](../docs/limitations.md)
+**[Open the live E-CHAKRA prototype](https://kartiksingh6734.github.io/E-Chakra-/)** · [Project overview](../README.md) · [Run locally](../docs/setup.md) · [Demo](../docs/demo.md) · [Architecture](../docs/system-architecture.md) · [Tests](../docs/testing.md) · [Limitations](../docs/limitations.md)
 
 ## Quick start
 
