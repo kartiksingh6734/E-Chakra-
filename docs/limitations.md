@@ -4,16 +4,16 @@
 
 ## Current limits
 
-- The [GitHub Pages prototype](https://kartiksingh6734.github.io/E-Chakra-/) includes a public walkthrough. The Worker version uses a separate deployment and identity boundary.
-- Collector/recycler role switching is a demonstration inside one workspace. Real buyer identity and permissions are not implemented.
+- The [GitHub Pages prototype](https://kartiksingh6734.github.io/E-Chakra-/) includes a public [practice workspace](https://kartiksingh6734.github.io/E-Chakra-/?practice=1) and walkthrough. The personal ledger records quotes the collector enters. The Worker version uses a separate deployment and identity boundary.
+- Worker collector/recycler role switching is a demonstration inside one workspace. Real buyer identity and permissions are not implemented.
 - Manual category selection; no trained AI, speech recognition, live price feed, maps or payment transfer.
 - Synthetic buyer names, price rates, distances and authorisation labels; no verified recycler partnership is claimed.
 - Offline support covers drafts/cached data with foreground sync. First use requires connectivity; offline handover/payment and closed-app background sync are absent.
 - Camera/microphone, Android installation, full offline reload, language usability and accessibility need actual device evidence.
 - No partial-lot remaining-quantity ledger, cancellation, revised handover negotiation, staff dispute resolution, aggregation or reward payouts.
 - No portable collector identity, NBFC integration, EPR certificate, downstream recycling proof or validated impact metric.
-- The API loads at most 500 recent lots. Each lot is a JSON document, event history can grow, and duplicate-mutation tracking retains only the last 256 IDs. No scale/load claim is supported.
-- Local cached data is not encrypted/purged through a complete account lifecycle; retention, backup/recovery and incident processes are unfinished.
+- The Worker API loads at most 500 recent lots. The Pages ledger includes all locally stored lots in its list and exports all confirmed handovers. Each lot is a JSON document, event history can grow, and duplicate-mutation tracking retains only the last 256 IDs. No scale/load claim is supported.
+- Offline data is unencrypted. Settings can clear this browser’s offline data for all accounts. Server-side retention, account deletion, backup/recovery and incident processes remain open.
 
 ## Release gates
 

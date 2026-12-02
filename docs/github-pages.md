@@ -1,6 +1,6 @@
 # Enable Google and mobile sign-in for E-CHAKRA
 
-The collector prototype and its public walkthrough run on [GitHub Pages](https://kartiksingh6734.github.io/E-Chakra-/). Firebase Authentication verifies Google accounts and mobile numbers. The signed-in collector's lots, photos and receipts stay in this browser. The walkthrough opens without an account.
+The collector prototype and its public walkthrough run on [GitHub Pages](https://kartiksingh6734.github.io/E-Chakra-/). Firebase Authentication verifies Google accounts and mobile numbers. The signed-in collector's lots, photos and receipts stay in this browser. Anyone can use the [practice workspace](https://kartiksingh6734.github.io/E-Chakra-/?practice=1) without signing in. It has its own sample lot and browser storage. Private account records are kept separately.
 
 ## 1. Register the web app
 

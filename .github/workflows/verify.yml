@@ -39,3 +39,18 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify documentation, types, workflow, build and API
         run: pnpm run verify
+      - name: Exercise the collector ledger and Firebase sign-in in Chromium
+        env:
+          VITE_FIREBASE_AUTH_EMULATOR: 'true'
+          VITE_FIREBASE_CONFIG: '{"apiKey":"test-only","authDomain":"demo-echakra.firebaseapp.com","projectId":"demo-echakra","appId":"1:123456:web:abc"}'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/echakra-browser"
+          "$RUNNER_TEMP/echakra-browser/bin/pip" install --quiet playwright==1.62.0
+          export ECHAKRA_CHROMIUM="$(command -v google-chrome)"
+          pnpm run dev:pages --host 127.0.0.1 --port 8190 --strictPort > "$RUNNER_TEMP/echakra-vite.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-connrefused \
+            http://127.0.0.1:8190/E-Chakra-/ --output /dev/null
+          npx --yes firebase-tools@15.37.0 emulators:exec --only auth --project demo-echakra \
+            --config github-pages/firebase.emulator.json '"$RUNNER_TEMP/echakra-browser/bin/python" -u tests/pages-auth.browser.py'
