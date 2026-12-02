@@ -53,7 +53,7 @@ The initial local verification reuses installed locked dependencies from the ear
 
 On 26 November 2026, Chromium and the Firebase Auth Emulator exercised Google sign-in, SMS code rejection and acceptance, photo and lot persistence, and sign-out across two tabs. The phone account opened an empty workspace. Returning to the Google account restored its lot. These checks use local identities and fictional numbers. Live provider activation requires the [project owner's Firebase setup](github-pages.md).
 
-To repeat the optional [browser test](../prototype/tests/pages-auth.browser.py), run these commands from `prototype/` in separate terminals. Install Python Playwright and its Chromium browser first (`python -m pip install playwright` and `python -m playwright install chromium`). The standard `pnpm run verify` also builds the GitHub Pages release.
+GitHub Actions also runs the [browser test](../prototype/tests/pages-auth.browser.py) using a disposable Firebase emulator project. It checks isolation after clearing practice records, Google and SMS sign-in, a named quote, handover, a resolved issue, cash and UPI receipts, and CSV export. To repeat it locally, run these commands from `prototype/` in separate terminals. Install Python Playwright and its Chromium browser first (`python -m pip install playwright` and `python -m playwright install chromium`). The standard `pnpm run verify` also builds the GitHub Pages release.
 
 ```sh
 # Terminal 1

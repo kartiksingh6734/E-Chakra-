@@ -1,12 +1,20 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { cloneElement, useId, useState, type FormEvent, type ReactElement } from 'react';
 import { NativeSelect } from '@/components/ui/native-select';
 import { BUYERS, categoryOf, offerTotal, selectedOffer, unrecordedBalance, validBuyer, type Lot } from '@/lib/domain';
 import type { Key } from '@/lib/i18n';
 
-export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
-  return <div className="field"><label>{label}{children}</label>{hint && <small>{hint}</small>}</div>;
+export function Field({ label, children, hint }: {
+  label: string; children: ReactElement<{ id?: string; 'aria-describedby'?: string }>; hint?: string;
+}) {
+  const generatedId = useId();
+  const id = children.props.id ?? generatedId;
+  const hintId = hint ? id + '-hint' : undefined;
+  return <div className="field"><label htmlFor={id}>{label}</label>
+    {cloneElement(children, { id, 'aria-describedby': children.props['aria-describedby'] ?? hintId })}
+    {hint && <small id={hintId}>{hint}</small>}
+  </div>;
 }
 
 type FormProps = {
