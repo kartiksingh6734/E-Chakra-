@@ -1,5 +1,5 @@
-const release = "3b028fa9799b2e0c99859493";
-const files = ["assets/collector-app-wB5FA6nL.js","assets/index-5tcfDC-6.js","assets/index-Dk2NHg_O.css","assets/store-JaNmNZ60.js","favicon.svg","icon-192.png","icon-512.png","index.html","manifest.webmanifest","walkthrough.png"];
+const release = "b18c52267c864138982a60f1";
+const files = ["assets/collector-app-C2ZJzIrO.js","assets/index-CA5SP_GT.js","assets/index-D8QRga10.css","assets/recycle-B4crWom6.js","assets/sign-in-CPA_dcVP.js","assets/store-Cnimey-P.js","favicon.svg","icon-192.png","icon-512.png","index.html","manifest.webmanifest","walkthrough.png"];
 // The build prepends the release hash and the exact public asset list.
 const scope = self.registration.scope;
 const prefix = 'echakra-pages:' + scope + ':';
